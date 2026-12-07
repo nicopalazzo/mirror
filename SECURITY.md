@@ -20,3 +20,7 @@ The [threat model](THREAT-MODEL.md) says who Mirror protects you from, how to ch
 ## Supported versions
 
 Only the latest release is supported. Mirror is an exploration (version 0.x), maintained by one person, so replies can take a few days.
+
+## Maintainer
+
+Nicolas Palazzo ([@nicopalazzo](https://github.com/nicopalazzo)) maintains Mirror and reviews every change (see `.github/CODEOWNERS`). To reach him about something other than a vulnerability: https://nicolaspalazzo.com/en/contact. For a vulnerability, use GitHub's private reporting above, so the details stay private until it is fixed.

@@ -88,6 +88,16 @@ Then start a new session and type `/mirror:on`. `/mirror:status` shows how you h
 
 Two optional settings, from a terminal in the `mirror` folder: `python3 mirror.py nudge rule ratio` fires on the share of your last 20 messages without a question or pushback instead of an unbroken streak (`scripts/calibrate_nudge.py` shows how often each rule would have fired on your own logs). `python3 mirror.py nudge holdback 0.5` holds back half the nudges at random, so `/mirror:status` can compare what you did with and without one. Remove with `claude plugin uninstall mirror@mirror`. A Codex plugin is below; a Cursor plugin is planned. They are packaged separately because each tool loads hooks differently.
 
+### With the Coanda band
+
+Coanda is a separate Claude Code plugin that draws a band above the prompt. Since 0.6.0, Mirror and Coanda share two files in `~/.mirror`: Coanda writes `band.json` (a heartbeat per session, and the last button you pressed), and Mirror writes `nudge-now.json` (the nudge it is showing, in its exact words). Each file has one writer.
+
+When Coanda is on in your session, Mirror still holds your message, but the nudge shows in the band with its buttons (Check it, Send anyway, Snooze, Dismiss, Turn off Mirror). The chat gets one short line pointing to the band. When Coanda is off, stale or broken, the nudge shows in the chat as above. Codex has no band, so nothing changes there. The details are in [docs/BAND-CONTRACT-v1.md](docs/BAND-CONTRACT-v1.md) and in the [threat model](THREAT-MODEL.md#band-contract-v1-060).
+
+### The echo skill
+
+The Claude Code plugin also has an `echo` skill. Claude loads it by itself, without you typing a command, before it proposes a step that is hard to undo: deleting or overwriting files, a force-push, a database migration, sending a message, spending money. The skill runs `mirror.py nudge status`. If nudges are off, it adds nothing. If they are on, Claude ends the proposal by asking you to reply with a detail from the plan (a file name, a branch), so approving takes a read. It is a prompt to think, not a lock. How often Claude loads it has not been measured. It is not in the Codex plugin.
+
 ## Nudges inside Codex (plugin)
 
 Same nudge, packaged for Codex (`plugins/mirror-codex`). From the `mirror` folder:
@@ -109,6 +119,20 @@ If you already work in Claude Code or Codex, install Mirror as a skill and just 
 | Windows folder | `%USERPROFILE%\.claude\skills\mirror` | `%USERPROFILE%\.codex\skills\mirror` |
 
 Restart the tool after installing. The skill asks your permission first and tells you that what Mirror prints will appear in the chat, so your AI provider sees the numbers (never your messages). If you would rather keep everything local, run it in a terminal as above.
+
+## Remove Mirror
+
+Removing a plugin or skill does not delete what Mirror stored. **Run `forget` first**, from a terminal in the `mirror` folder: `python3 mirror.py forget` (Windows: `py mirror.py forget`). It deletes all of `~/.mirror` (including `band.json` and `nudge-now.json`, the files shared with Coanda) and Mirror's own report files in `~/Mirror`. Your AI tools' logs are never touched. Then remove whichever install you used:
+
+| Install | Remove |
+|---|---|
+| Downloaded zip or `git clone` | Delete the `mirror` folder |
+| Claude Code plugin | `claude plugin uninstall mirror@mirror`, then `claude plugin marketplace remove mirror` |
+| Codex plugin | `codex plugin remove mirror@mirror`, then `codex plugin marketplace remove mirror` |
+| Claude Code skill | Delete `~/.claude/skills/mirror` (Windows: `%USERPROFILE%\.claude\skills\mirror`) |
+| Codex skill | Delete `~/.codex/skills/mirror` (Windows: `%USERPROFILE%\.codex\skills\mirror`) |
+
+Restart the tool afterwards. If you remove a plugin or skill without running `forget`, `~/.mirror` and `~/Mirror` stay on your computer until you delete them yourself.
 
 ## Time with AI and an evening limit
 
@@ -137,12 +161,12 @@ Each time you run `day`, `week`, `report` or `feedback`, Mirror saves each day's
 
 ## Limits, said plainly
 
-- **Message labels are rules, not understanding.** They work in English and French and are wrong some of the time. On one person's 154 hand-labelled messages, the rules matched the exact label 58% of the time, and got the decision the nudge uses (question or pushback vs anything else) right 86% of the time (a small check, one labeller). Treat the split as rough.
+- **Message labels are rules, not understanding.** They work in English and French and are wrong some of the time. On one person's 154 hand-labelled messages, the rules matched the exact label 58% of the time, and got the decision the nudge uses (question or pushback vs anything else) right 86% of the time (a small check, one labeller, October 2026). An earlier check on 93 messages gave about 70%; the 154-message check replaces it. Treat the split as rough.
 - **Only tools whose logs Mirror can read are counted:** Claude Code, Codex and Cursor. Web chats (claude.ai, chatgpt.com) leave no local log.
 - **Cursor has no reply times.** Its logs put a time only on your messages, so "quick approvals" cannot be measured for Cursor and active time is approximate. The report says so. I have checked the Cursor reader against one person's Mac logs only; the folder is `~/.cursor` on every system, but Windows layouts are unverified.
 - **Claude Code deletes old sessions after about 30 days** unless you raise `cleanupPeriodDays` in its settings. Mirror's numbers-only record keeps the days it has already counted, so history starts the first time you run Mirror, not before.
 - **"Quick approval" is an arbitrary 15-second line.** Change it with `--quick-seconds`.
-- **Different Python or OS versions:** the automated tests run on Python 3.9 to 3.13 on Mac and Windows, and on 3.11 to 3.13 on Linux. If a setup still fails, `doctor` prints what is needed to fix it, without any of your text.
+- **Different Python or OS versions:** the automated tests run on Python 3.9, 3.11 and 3.13 on Mac and Windows, and on 3.11 and 3.13 on Linux. If a setup still fails, `doctor` prints what is needed to fix it, without any of your text.
 - **Mac and Linux are tested here; Windows is covered by the automated tests in `.github/workflows/test.yml` but has not been tried by hand.** Tell us what breaks.
 
 ## Tests
@@ -156,3 +180,7 @@ The tests use synthetic logs only (`tests/make_fixtures.py`). There are no real 
 ## Status
 
 Version 0.6.0, exploratory (see the [changelog](CHANGELOG.md)). Licence: [PolyForm Noncommercial 1.0.0](LICENSE): free for personal, educational and other noncommercial use; commercial use needs the author's permission.
+
+Owner and maintainer: Nicolas Palazzo. Contact: https://nicolaspalazzo.com/en/contact (for security or privacy problems, see [SECURITY.md](SECURITY.md)).
+
+More: why things are the way they are, in [DECISIONS.md](DECISIONS.md); what Mirror depends on outside your computer, in [SERVICES.md](SERVICES.md).
