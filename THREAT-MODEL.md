@@ -1,6 +1,6 @@
 # Mirror threat model
 
-Written for v0.1. It says who Mirror protects against, what each protection is, and what it does not cover. If a claim here is not backed by a test or a command you can run, treat it as a claim, not a guarantee.
+Covers Mirror 0.6.0 (first written for 0.1, updated with each release since). It says who Mirror protects against, what each protection is, and what it does not cover. If a claim here is not backed by a test or a command you can run, treat it as a claim, not a guarantee.
 
 ## What is being protected
 
@@ -68,7 +68,8 @@ The report page now contains your past guesses next to the counts. Like your not
 | The hook reads only the prompt Claude Code passes it and Mirror's own files in `~/.mirror`; it opens no log file | `mirror_core/nudge.py`, function `on_prompt` |
 | The prompt is labelled and dropped; `~/.mirror/nudge.json` holds counts, times, session ids, settings and a 0/1 flag per recent message (question or pushback, or not) only | Test `test_state_holds_no_prompt_text` |
 | Off until you type `/mirror:on`; `/mirror:off` stops it | Tests `test_off_by_default_intro_once`, `test_off_stops_everything` |
-| Claude cannot turn nudges on or off, snooze or start a check by itself | Every plugin skill sets `disable-model-invocation: true`; test `test_manifest_hook_and_skills` |
+| Claude cannot turn nudges on or off, snooze or start a check by itself | Every Claude Code plugin skill that changes a setting or runs a check (`check`, `on`, `off`, `snooze`, `status`, `report`, `limit`, `stop`) sets `disable-model-invocation: true`; test `test_manifest_hook_and_skills`. The Codex skills do the same with `allow_implicit_invocation: false` in each `agents/openai.yaml`; the Codex plugin test checks it. The one exception is `echo` (below) |
+| The `echo` skill (Claude Code plugin only) is the one skill Claude can load without you typing a command, on purpose: it is meant to load before Claude proposes a step that is hard to undo. It runs `mirror.py nudge status`, which only reads `~/.mirror/nudge.json` and prints counts and settings, and then asks Claude to end its proposal by asking you for a detail from the plan. It cannot change a setting, turn nudges on or off, or read a log | Read `plugins/mirror-claude/skills/echo/SKILL.md`; no test checks how often Claude loads it |
 | The nudge line is shown to you as a `systemMessage`; the hook runs synchronously because an async hook's message goes to Claude instead | Same test checks the hook is not async |
 | A broken hook never blocks your prompt | Test `test_hook_never_raises`; 5-second timeout in `hooks.json` |
 | Backs off when ignored, and steps back for a day after 3 ignored nudges | Test `test_ignored_nudges_back_off_then_step_back` |
@@ -76,7 +77,7 @@ The report page now contains your past guesses next to the counts. Like your not
 
 ### Band contract v1 (0.6.0)
 
-Mirror and a band above the prompt (Coanda) share two files in `~/.mirror` (or `$MIRROR_HOME`), one writer each, every write atomic (temp file, then rename). The contract is `BAND-CONTRACT-v1.md`; this table is Mirror's side.
+Mirror and a band above the prompt (Coanda) share two files in `~/.mirror` (or `$MIRROR_HOME`), one writer each, every write atomic (temp file, then rename). The contract is [docs/BAND-CONTRACT-v1.md](docs/BAND-CONTRACT-v1.md); this table is Mirror's side.
 
 | Protection | How to verify |
 |---|---|
@@ -89,6 +90,8 @@ Mirror and a band above the prompt (Coanda) share two files in `~/.mirror` (or `
 | `v` is accepted when missing (0.4.1 bands) or `1`. Any other `v`, a broken file or a file that is not an object counts as no band: the full nudge goes to the chat and no answer is applied | Tests `test_v_is_accepted_and_a_file_without_v_too`, `test_answers_in_a_file_with_an_unknown_version_are_ignored` |
 
 What this does not cover: anything on the band's side, and anyone who can write to your `~/.mirror` folder can press a button for you. They could already edit `nudge.json` itself, so the folder is the trust boundary.
+
+`mirror.py forget` deletes the whole `~/.mirror` folder (or `$MIRROR_HOME`), so it also deletes `band.json`, the file Coanda writes, and `nudge-now.json`. This is the one case where Mirror removes a file it does not write. Coanda rewrites its heartbeat every 30 seconds while its band is shown, so the file comes back if Coanda is still running. See `mirror_core/store.py`, function `forget`.
 
 The welcome-back line (`mirror_core/welcome.py`, called from the same hook) adds these:
 
@@ -114,7 +117,7 @@ Not verified yet: whether Claude also sees the `systemMessage` line (the docs sa
 
 A hook runs with your user rights outside Claude Code's sandbox, on every prompt. Installing from a marketplace added as a **local folder** runs the files in that folder as they are; installing from the GitHub marketplace runs a cached, versioned copy that only changes when you update.
 
-## Session drift (unreleased)
+## Session drift (0.6.0)
 
 How your messages change by minutes into a working stretch (a stretch is one session with no gap over 30 minutes) and by hour of day. It is shown in `week` and in the report. It reads no new file and no new field: it uses the time, label and length that Mirror already keeps for each message. What is new is that message length is now printed, as a median.
 
@@ -131,7 +134,7 @@ How your messages change by minutes into a working stretch (a stretch is one ses
 - **Text exists briefly in memory** while one line of a log is parsed and labelled. Since the change-size count, this includes the code in each AI file change, which can hold secrets the AI wrote; only its line count is kept. Files are read one line at a time, never loaded whole. A crash dump or swap file could still capture that instant.
 - **Malware or another user with your rights** can read the logs without Mirror.
 - **Windows is covered by automated tests, not by an OS-level network block.** The macOS command above is the only enforcement check we have; on Windows and Linux you rely on the code and the tests.
-- **Labels are rough** (about 70% agreement on one person's messages). Do not use Mirror's output to judge a person, and do not let anyone else use it to judge you.
+- **Labels are rough.** On one person's 154 hand-labelled messages, the rules matched the exact label 58% of the time and got question-or-pushback against the rest right 86% of the time (an earlier, smaller check on 93 messages gave about 70%). Do not use Mirror's output to judge a person, and do not let anyone else use it to judge you.
 - **Cloud sync.** `~/Mirror` is deliberately outside Documents and Desktop, which iCloud and OneDrive often sync. If you have set up sync for your whole home folder, the reports will sync too.
 - **The report page contains your notes and markers** (it shows them back to you). Send the share card, not the report file.
 - **The launchers are unsigned.** Your computer warns you the first time; that is expected and the only way to know they are unmodified is to compare with the GitHub repo.

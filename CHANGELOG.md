@@ -6,6 +6,10 @@ From 0.3.1 the command-line tool (`mirror_core.__version__`) and both plugins (`
 
 ## [Unreleased]
 
+### Documentation
+
+- Docs only, no code change: `DECISIONS.md` (why Mirror is built the way it is), `SERVICES.md` (what it depends on outside your computer and what happens if that fails), `docs/BAND-CONTRACT-v1.md` (the contract with the Coanda band), `.github/CODEOWNERS`, a "Remove Mirror" section and the Coanda band and `echo` skill in the README, the maintainer and contact in `SECURITY.md`, and `THREAT-MODEL.md` brought up to 0.6.0 (the `echo` skill, `forget` deleting `band.json`, one label-accuracy figure).
+
 ## [0.6.0] - 2026-11-22
 
 Command-line tool and both plugins (Claude Code and Codex) at 0.6.0. Everything under "Added" below that is not about the band shipped in this release too.
