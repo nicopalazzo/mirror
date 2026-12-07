@@ -1037,6 +1037,12 @@ class BandContract(unittest.TestCase):
         self.env.start()
         from mirror_core import nudge
         from datetime import datetime, timezone
+        # hook_main reads the real clock: on the first message of a week the welcome-back line answers
+        # first (seen Mon 7 Dec 2026), and in the evening the limit could. Neither is under test here.
+        self.quiet = [mock.patch.object(nudge.welcome, "on_prompt", return_value=None),
+                      mock.patch.object(nudge.limit, "on_prompt", return_value=None)]
+        for q in self.quiet:
+            q.start()
         self.n = nudge
         self.dt = datetime
         self.utc = timezone.utc
@@ -1045,6 +1051,8 @@ class BandContract(unittest.TestCase):
         st = self.n.load(); st["threshold"] = 3; self.n.save(st)
 
     def tearDown(self):
+        for q in self.quiet:
+            q.stop()
         self.env.stop()
         self.tmp.cleanup()
 
